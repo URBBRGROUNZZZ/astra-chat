@@ -36,6 +36,7 @@ test('Claude uses Messages with adaptive thinking, web search and source links',
     await route.fulfill({ contentType: 'text/event-stream', body: claudeStream });
   });
   await page.goto('/');
+  await useModel(page, 'Claude');
   await expect(page.locator('.model-trigger')).toHaveText('Claude');
   await send(page, '查一下 Dart 最新稳定版');
   await expect(page.locator('.markdown')).toContainText(searchAnswer);
@@ -44,7 +45,7 @@ test('Claude uses Messages with adaptive thinking, web search and source links',
   expect(headers[0]['x-api-key']).toBeTruthy();
   expect(headers[0]['anthropic-version']).toBe('2023-06-01');
   const body = bodies[0];
-  expect(body.model).toBe('claude-fable-5-2');
+  expect(body.model).toBe('claude-opus-5-5');
   expect(body.max_tokens).toBe(32000);
   expect(body.thinking).toEqual({ type: 'adaptive' });
   expect(body.output_config).toEqual({ effort: 'high' });
@@ -75,6 +76,7 @@ test('Claude search status follows server tool events and can be stopped', async
     };
   });
   await page.goto('/');
+  await useModel(page, 'Claude');
   await expect(page.locator('.search-status')).toHaveCount(0);
   await send(page, '查最新消息');
   await expect(page.getByText('正在联网搜索…', { exact: true })).toBeVisible();
@@ -95,6 +97,7 @@ test('switching models routes each turn to the matching protocol', async ({ page
     await route.fulfill({ contentType: 'text/event-stream', body: claudeStream });
   });
   await page.goto('/');
+  await useModel(page, 'Claude');
   await send(page, '第一问');
   await useModel(page, 'GPT');
   await send(page, '第二问');

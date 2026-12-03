@@ -18,8 +18,8 @@ export const providers: { id: ProviderId; name: string }[] = [
 ];
 
 const defaults: Connections = {
-  gpt: { baseUrl: 'https://xcodebest.com/v1', model: 'gpt-6.2-astra', protocol: 'responses', apiKey: '' },
-  claude: { baseUrl: 'https://xcodebest.com/v1', model: 'claude-fable-5-2', protocol: 'messages', apiKey: '' },
+  gpt: { baseUrl: 'https://xcodebest.com/v1', model: 'gpt-6.2-sol', protocol: 'responses', apiKey: '' },
+  claude: { baseUrl: 'https://xcodebest.com/v1', model: 'claude-opus-5-5', protocol: 'messages', apiKey: '' },
 };
 
 const bytes = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));

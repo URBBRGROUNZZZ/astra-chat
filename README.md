@@ -19,9 +19,9 @@ npm run dev
 
 ## 使用
 
-左上角可在 GPT 6.2 Astra（`gpt-6.2-astra`）和 Claude（`claude-fable-5-2`）之间切换，连接和密钥已内置，无需手动输入。支持流式回复、停止、复制、Markdown、失败重试。
+左上角可在 GPT 6.2 Sol（`gpt-6.2-sol`）和 Claude Opus 5.5（`claude-opus-5-5`）之间切换，连接和密钥已内置，无需手动输入。支持流式回复、停止、复制、Markdown、失败重试。
 
-两个模型都启用联网搜索。GPT（Astra）使用官方 Responses `web_search` 工具（`tool_choice: auto`），Claude 使用服务端 `web_search_20250305` 工具；每轮发送同一套使用规则，由模型判断是否需要联网：明确要求搜索、问题涉及“最新/最近/今天”等时间词或新闻、价格、版本发布等会变化的时效性事实时搜索；普通聊天、写作、翻译、数学、通用编程和已有材料分析直接回答；对上一轮搜索结果的追问不重复查询；实际搜索过的回答会在末尾列出来源链接。搜索由 API 服务执行，不依赖本机运行，搜索是否可用及费用由中转服务决定。
+两个模型都启用联网搜索。GPT（Sol）使用官方 Responses `web_search` 工具（`tool_choice: auto`），Claude 使用服务端 `web_search_20250305` 工具；每轮发送同一套使用规则，由模型判断是否需要联网：明确要求搜索、问题涉及“最新/最近/今天”等时间词或新闻、价格、版本发布等会变化的时效性事实时搜索；普通聊天、写作、翻译、数学、通用编程和已有材料分析直接回答；对上一轮搜索结果的追问不重复查询；实际搜索过的回答会在末尾列出来源链接。搜索由 API 服务执行，不依赖本机运行，搜索是否可用及费用由中转服务决定。
 
 GPT 请求设置 `reasoning.effort: high`；Claude 请求设置自适应思考（`thinking: { type: 'adaptive' }`）和 `output_config.effort: high`，最大输出 32000 tokens。
 
@@ -33,7 +33,7 @@ GPT 请求设置 `reasoning.effort: high`；Claude 请求设置自适应思考�
 
 网页不提供连接配置、密钥输入或密钥查看功能。连接地址和模型由维护者在 `src/config.ts` 中管理。
 
-点击「+」开启新会话。刷新或重新打开网页会清空聊天，并回到 Claude；模型选择不写入浏览器存储。不读取旧版本的浏览器连接设置，不在浏览器存储中保存聊天或密钥，不使用 Cookie、IndexedDB 或服务端会话。OpenAI Responses 请求设置 `store: false`；中转服务自身的数据保留策略由服务方决定。
+点击「+」开启新会话。刷新或重新打开网页会清空聊天，并回到 GPT；模型选择不写入浏览器存储。不读取旧版本的浏览器连接设置，不在浏览器存储中保存聊天或密钥，不使用 Cookie、IndexedDB 或服务端会话。OpenAI Responses 请求设置 `store: false`；中转服务自身的数据保留策略由服务方决定。
 
 桌面使用 Enter 发送、Shift + Enter 换行；手机使用发送按钮，回车换行。复制需要 HTTPS 或 localhost；局域网 HTTP 环境可以长按选择文字复制。
 

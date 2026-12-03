@@ -20,7 +20,7 @@ test('minimal chat exposes no connection or credential controls', async ({ page 
   await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: /设置|密钥|key/i })).toHaveCount(0);
   await expect(page.locator('input:not([type="file"]), select, dialog')).toHaveCount(0);
-  await expect(page.locator('.model-trigger')).toHaveText('Claude');
+  await expect(page.locator('.model-trigger')).toHaveText('GPT');
   await expect(page.locator('#model-options')).toHaveCount(0);
   await page.locator('.model-trigger').click();
   await expect(page.locator('#model-options').getByRole('button')).toHaveText(['GPT', 'Claude']);
@@ -42,19 +42,18 @@ test('GPT credentials work without input and reload starts fresh', async ({ page
     await route.fulfill({ contentType: 'text/event-stream', body: responseBody('自动连接 GPT。') });
   });
   await page.goto('/');
-  await useModel(page, 'GPT');
-  await expect(page.locator('.model-trigger')).toBeVisible();
+  await expect(page.locator('.model-trigger')).toHaveText('GPT');
   await send(page, '直接开始');
   await expect(page.locator('.empty-mark')).toHaveCount(0);
   await expect(page.locator('.markdown')).toHaveText('自动连接 GPT。');
   await expect(page.getByRole('button', { name: '复制回复' })).toBeVisible();
   await send(page, '继续聊天');
   await expect(page.locator('.markdown').last()).toHaveText('自动连接 GPT。');
+  await useModel(page, 'Claude');
   await page.reload();
   await expect(page.locator('.user-bubble')).toHaveCount(0);
   await expect(page.locator('.empty-mark')).toHaveText('?');
-  await expect(page.locator('.model-trigger')).toHaveText('Claude');
-  await useModel(page, 'GPT');
+  await expect(page.locator('.model-trigger')).toHaveText('GPT');
   await send(page, '新的会话');
   await expect(page.locator('.markdown')).toHaveText('自动连接 GPT。');
   expect(calls).toEqual([
@@ -72,7 +71,7 @@ test('old saved settings cannot override the built-in connection', async ({ page
   let calledBuiltIn = false;
   await page.route('https://xcodebest.com/v1/responses', async route => {
     calledBuiltIn = true;
-    expect(route.request().postDataJSON().model).toBe('gpt-6.2-astra');
+    expect(route.request().postDataJSON().model).toBe('gpt-6.2-sol');
     await route.fulfill({ contentType: 'text/event-stream', body: responseBody('连接正常。') });
   });
   await page.goto('/');
