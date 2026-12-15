@@ -16,9 +16,9 @@ export function endpointFor(baseUrl: string, protocol: Protocol): string {
   if (typeof location !== 'undefined' && location.protocol === 'https:' && url.protocol !== 'https:') {
     throw new ChatError('当前网页使用 HTTPS，接口地址也需要使用 HTTPS。');
   }
-  const path = url.pathname.replace(/\/+$/, '').replace(/\/(chat\/completions|responses|messages)$/, '');
+  const path = url.pathname.replace(/\/+$/, '').replace(/\/(chat\/completions|responses)$/, '');
   const base = !path ? '/v1' : path;
-  const suffix = { responses: 'responses', messages: 'messages', chat: 'chat/completions' }[protocol];
+  const suffix = { responses: 'responses', chat: 'chat/completions' }[protocol];
   url.pathname = `${base}/${suffix}`;
   return url.toString();
 }
@@ -32,17 +32,6 @@ function wireTurn(turn: Turn, protocol: Protocol) {
   for (const file of attachments) {
     if (file.kind === 'text') {
       parts.push({ type: textType, text: `附件：${file.name}\n\n${file.data}` });
-    } else if (protocol === 'messages' && file.kind === 'pdf' && file.pages?.length) {
-      parts.push({ type: 'text', text: `PDF 附件：${file.name}，以下 ${file.pages.length} 张图片依次是文件的每一页。` });
-      for (const page of file.pages) {
-        parts.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: page.slice(page.indexOf(',') + 1) } });
-      }
-    } else if (protocol === 'messages') {
-      parts.push({
-        type: file.kind === 'image' ? 'image' : 'document',
-        source: { type: 'base64', media_type: file.mime, data: file.data.slice(file.data.indexOf(',') + 1) },
-        ...(file.kind === 'pdf' ? { title: file.name } : {}),
-      });
     } else if (file.kind === 'image') {
       parts.push(protocol === 'responses'
         ? { type: 'input_image', image_url: file.data }
@@ -75,12 +64,6 @@ function requestBody(connection: Connection, turns: Turn[]) {
     tools: [{ type: 'web_search' }], tool_choice: 'auto',
     instructions: searchRules(),
   };
-  if (connection.protocol === 'messages') return {
-    ...common, messages, max_tokens: 32000,
-    system: searchRules(),
-    thinking: { type: 'adaptive' }, output_config: { effort: 'high' },
-    tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }],
-  };
   return { ...common, messages };
 }
 
@@ -93,7 +76,6 @@ function apiError(data: any): string | undefined {
 
 function fullText(data: any, protocol: Protocol): string {
   if (protocol === 'chat') return data.choices?.[0]?.message?.content || '';
-  if (protocol === 'messages') return (data.content || []).filter((part: any) => part.type === 'text').map((part: any) => part.text).join('');
   const output = new ResponseText();
   output.snapshot(data);
   return output.render();
@@ -120,11 +102,7 @@ export async function streamChat(
   onProgress?: () => void,
 ): Promise<void> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (connection.protocol === 'messages') {
-    headers['x-api-key'] = connection.apiKey.trim();
-    headers['anthropic-version'] = '2023-06-01';
-    headers['anthropic-dangerous-direct-browser-access'] = 'true';
-  } else headers.Authorization = `Bearer ${connection.apiKey.trim()}`;
+  headers.Authorization = `Bearer ${connection.apiKey.trim()}`;
 
   const body = JSON.stringify(requestBody(connection, turns));
   if (new Blob([body]).size > 24 * 1024 * 1024) {
@@ -180,19 +158,6 @@ export async function streamChat(
   let limited = false;
   const output = new ResponseText();
   const searches = new Set<string>();
-  const sources: { url: string; title?: string }[] = [];
-  let messageSearching = false;
-
-  const appendSources = () => {
-    if (!sources.length) return;
-    const links = sources.map((source, index) => {
-      const url = encodeURI(source.url).replace(/\(/g, '%28').replace(/\)/g, '%29');
-      const title = (source.title || source.url).replace(/[[\]]/g, '');
-      return `${index + 1}. [${title}](${url})`;
-    });
-    text += `\n\n来源：\n${links.join('\n')}`;
-    onText(text);
-  };
 
   const consume = (frame: string) => {
     const raw = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'))
@@ -221,28 +186,6 @@ export async function streamChat(
       }
       if (data.type === 'response.incomplete') throw new ChatError('回复未完成，可能已达到输出长度限制。可以重新尝试。');
       if (data.type === 'response.failed') throw new ChatError('模型未能完成回复，请重试。');
-    } else if (connection.protocol === 'messages') {
-      const block = data.type === 'content_block_start' ? data.content_block : undefined;
-      if (block?.type === 'text') { delta = block.text || ''; if (messageSearching) { messageSearching = false; onActivity?.(false); } }
-      if (block?.type === 'server_tool_use' || block?.type === 'web_search_tool_result') {
-        if (!messageSearching) { messageSearching = true; onActivity?.(true); }
-      }
-      if (data.type === 'content_block_delta') {
-        if (data.delta?.type === 'text_delta') delta = data.delta.text || '';
-        if (data.delta?.type === 'citations_delta') {
-          const citation = data.delta.citation;
-          if (typeof citation?.url === 'string' && /^https?:/i.test(citation.url)
-            && !sources.some(source => source.url === citation.url)) {
-            sources.push({ url: citation.url, title: typeof citation.title === 'string' ? citation.title : undefined });
-          }
-        }
-      }
-      if (data.type === 'message_stop') {
-        finished = true;
-        if (messageSearching) { messageSearching = false; onActivity?.(false); }
-        appendSources();
-      }
-      if (data.type === 'message_delta' && data.delta?.stop_reason === 'max_tokens') limited = true;
     } else {
       delta = data.choices?.[0]?.delta?.content || '';
       if (data.choices?.[0]?.finish_reason) finished = true;

@@ -1,7 +1,6 @@
 import embedded from './embedded-credentials.json';
 
-export type ProviderId = 'gpt' | 'claude';
-export type Protocol = 'responses' | 'messages' | 'chat';
+export type Protocol = 'responses' | 'chat';
 
 export interface Connection {
   baseUrl: string;
@@ -10,16 +9,9 @@ export interface Connection {
   apiKey: string;
 }
 
-export type Connections = Record<ProviderId, Connection>;
-
-export const providers: { id: ProviderId; name: string }[] = [
-  { id: 'gpt', name: 'GPT' },
-  { id: 'claude', name: 'Claude' },
-];
-
-const defaults: Connections = {
-  gpt: { baseUrl: 'https://xcodebest.com/v1', model: 'gpt-6.2-sol', protocol: 'responses', apiKey: '' },
-  claude: { baseUrl: 'https://xcodebest.com/v1', model: 'claude-opus-5-5', protocol: 'messages', apiKey: '' },
+export const modelName = 'GPT 6.3 Astra';
+export const connection: Connection = {
+  baseUrl: 'https://xcodebest.com/v1', model: 'gpt-6.3-astra', protocol: 'responses', apiKey: '',
 };
 
 const bytes = (value: string) => Uint8Array.from(atob(value), character => character.charCodeAt(0));
@@ -43,14 +35,8 @@ async function decrypt(): Promise<Record<string, string>> {
 export async function initializeCredentials(): Promise<void> {
   try {
     const credentials = await decrypt();
-    for (const { id } of providers) {
-      if (typeof credentials[id] === 'string') defaults[id].apiKey = credentials[id];
-    }
+    if (typeof credentials.gpt === 'string') connection.apiKey = credentials.gpt;
   } catch (error) {
     console.warn('Automatic connection unavailable. Open this page over HTTPS and reload.', error);
   }
-}
-
-export function loadConnections(): Connections {
-  return JSON.parse(JSON.stringify(defaults)) as Connections;
 }

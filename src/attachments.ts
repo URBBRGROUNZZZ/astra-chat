@@ -5,7 +5,6 @@ export interface Attachment {
   kind: 'image' | 'pdf' | 'text';
   mime: string;
   data: string;
-  pages?: string[];
 }
 
 export const MAX_FILES = 6;
@@ -66,9 +65,9 @@ export async function readAttachment(file: File): Promise<Attachment> {
   if (ext === 'pdf' || mime === 'application/pdf') {
     const header = new TextDecoder().decode(await file.slice(0, 1024).arrayBuffer());
     if (!header.includes('%PDF-')) throw new Error('PDF 文件格式无效。');
-    const { readPdf } = await import('./pdf');
-    const pages = await readPdf(file);
-    return { ...common, kind: 'pdf', mime: 'application/pdf', data: await dataUrl(new Blob([file], { type: 'application/pdf' })), pages };
+    const { validatePdf } = await import('./pdf');
+    await validatePdf(file);
+    return { ...common, kind: 'pdf', mime: 'application/pdf', data: await dataUrl(new Blob([file], { type: 'application/pdf' })) };
   }
   if (ext === 'docx') {
     try {

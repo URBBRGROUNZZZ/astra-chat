@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { useModel } from './helpers';
 
 const frame = (value: unknown) => `data: ${JSON.stringify(value)}\r\n\r\n`;
 const responseBody = (text: string) => frame({ type: 'response.output_text.delta', delta: text }) + frame({ type: 'response.completed', response: { status: 'completed' } });
@@ -20,12 +19,8 @@ test('minimal chat exposes no connection or credential controls', async ({ page 
   await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: /设置|密钥|key/i })).toHaveCount(0);
   await expect(page.locator('input:not([type="file"]), select, dialog')).toHaveCount(0);
-  await expect(page.locator('.model-trigger')).toHaveText('GPT');
-  await expect(page.locator('#model-options')).toHaveCount(0);
-  await page.locator('.model-trigger').click();
-  await expect(page.locator('#model-options').getByRole('button')).toHaveText(['GPT', 'Claude']);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#model-options')).toHaveCount(0);
+  await expect(page.locator('.model-label')).toHaveText('GPT 6.3 Astra');
+  await expect(page.locator('.model-trigger, #model-options')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.screenshot({ path: `test-results/welcome-${info.project.name}.png`, fullPage: true, animations: 'disabled' });
@@ -33,33 +28,32 @@ test('minimal chat exposes no connection or credential controls', async ({ page 
 });
 
 test('GPT credentials work without input and reload starts fresh', async ({ page }) => {
-  const calls: { provider: string; turns: number; authorized: boolean }[] = [];
+  const calls: { model: string; turns: number; authorized: boolean }[] = [];
   await page.route('https://xcodebest.com/v1/**', async (route) => {
     const request = route.request();
     const body = request.postDataJSON();
     expect(request.url()).toMatch(/\/responses$/);
-    calls.push({ provider: 'gpt', turns: body.input.length, authorized: Boolean(request.headers().authorization?.startsWith('Bearer ')) });
+    calls.push({ model: body.model, turns: body.input.length, authorized: Boolean(request.headers().authorization?.startsWith('Bearer ')) });
     await route.fulfill({ contentType: 'text/event-stream', body: responseBody('自动连接 GPT。') });
   });
   await page.goto('/');
-  await expect(page.locator('.model-trigger')).toHaveText('GPT');
+  await expect(page.locator('.model-label')).toHaveText('GPT 6.3 Astra');
   await send(page, '直接开始');
   await expect(page.locator('.empty-mark')).toHaveCount(0);
   await expect(page.locator('.markdown')).toHaveText('自动连接 GPT。');
   await expect(page.getByRole('button', { name: '复制回复' })).toBeVisible();
   await send(page, '继续聊天');
   await expect(page.locator('.markdown').last()).toHaveText('自动连接 GPT。');
-  await useModel(page, 'Claude');
   await page.reload();
   await expect(page.locator('.user-bubble')).toHaveCount(0);
   await expect(page.locator('.empty-mark')).toHaveText('?');
-  await expect(page.locator('.model-trigger')).toHaveText('GPT');
+  await expect(page.locator('.model-label')).toHaveText('GPT 6.3 Astra');
   await send(page, '新的会话');
   await expect(page.locator('.markdown')).toHaveText('自动连接 GPT。');
   expect(calls).toEqual([
-    { provider: 'gpt', turns: 1, authorized: true },
-    { provider: 'gpt', turns: 3, authorized: true },
-    { provider: 'gpt', turns: 1, authorized: true },
+    { model: 'gpt-6.3-astra', turns: 1, authorized: true },
+    { model: 'gpt-6.3-astra', turns: 3, authorized: true },
+    { model: 'gpt-6.3-astra', turns: 1, authorized: true },
   ]);
   expect(await page.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))).toEqual({ local: [], session: [] });
 });
@@ -71,11 +65,10 @@ test('old saved settings cannot override the built-in connection', async ({ page
   let calledBuiltIn = false;
   await page.route('https://xcodebest.com/v1/responses', async route => {
     calledBuiltIn = true;
-    expect(route.request().postDataJSON().model).toBe('gpt-6.2-sol');
+    expect(route.request().postDataJSON().model).toBe('gpt-6.3-astra');
     await route.fulfill({ contentType: 'text/event-stream', body: responseBody('连接正常。') });
   });
   await page.goto('/');
-  await useModel(page, 'GPT');
   await send(page, '继续使用');
   await expect(page.locator('.markdown')).toHaveText('连接正常。');
   expect(calledBuiltIn).toBe(true);
@@ -90,7 +83,6 @@ test('Responses stream, conversation context, refresh isolation and secret stora
     await route.fulfill({ contentType: 'text/event-stream', body: responseBody('你好，世界。\n\n**一起把想法变清晰。**\n\n```js\nconst hello = "你好";\n```') });
   });
   await page.goto('/');
-  await useModel(page, 'GPT');
   await send(page, '你好');
   await expect(page.locator('.markdown')).toContainText('你好，世界');
   await expect(page.locator('.markdown strong')).toHaveText('一起把想法变清晰。');
@@ -121,7 +113,6 @@ test('authentication errors retry the original turn without duplication', async 
     else await route.fulfill({ contentType: 'text/event-stream', body: responseBody('重试成功。') });
   });
   await page.goto('/');
-  await useModel(page, 'GPT');
   await send(page, '试试看');
   await expect(page.getByRole('alert')).toContainText('模型连接认证失败');
   await page.getByRole('button', { name: '重新尝试' }).click();
@@ -133,7 +124,6 @@ test('authentication errors retry the original turn without duplication', async 
 test('truncated streams show partial output and an actionable error', async ({ page }) => {
   await page.route('https://xcodebest.com/v1/responses', (route) => route.fulfill({ contentType: 'text/event-stream', body: frame({ type: 'response.output_text.delta', delta: '尚未完成的回复' }) }));
   await page.goto('/');
-  await useModel(page, 'GPT');
   await send(page, '中断测试');
   await expect(page.locator('.markdown')).toHaveText('尚未完成的回复');
   await expect(page.getByRole('alert')).toContainText('连接提前中断');
@@ -146,7 +136,6 @@ test('stop generation restores composer and allows a fresh conversation', async 
     await route.fulfill({ contentType: 'text/event-stream', body: responseBody('迟到的回复') }).catch(() => undefined);
   });
   await page.goto('/');
-  await useModel(page, 'GPT');
   await send(page, '等待中');
   await expect(page.getByRole('button', { name: '新对话', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: '停止生成' }).click();
@@ -158,7 +147,6 @@ test('stop generation restores composer and allows a fresh conversation', async 
 test('non-streaming JSON fallback and safe Markdown rendering', async ({ page }) => {
   await page.route('https://xcodebest.com/v1/responses', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text: '<script>window.bad = true</script>\n\n[危险链接](javascript:alert(1))\n\n![外部图片](https://tracker.example/secret)' }] }] }) }));
   await page.goto('/');
-  await useModel(page, 'GPT');
   await send(page, 'Markdown 安全测试');
   await expect(page.getByRole('button', { name: '复制回复' })).toBeVisible();
   await expect(page.locator('.markdown script')).toHaveCount(0);

@@ -7,13 +7,9 @@ import { randomBytes, createCipheriv } from 'node:crypto';
 
 const root = resolve(import.meta.dirname, '..');
 const codex = JSON.parse(await readFile(resolve(homedir(), '.codex/auth.json'), 'utf8'));
-const claude = JSON.parse(await readFile(resolve(homedir(), '.claude/settings.json'), 'utf8'));
-const credentials = {
-  gpt: codex.OPENAI_API_KEY,
-  claude: claude.env?.ANTHROPIC_API_KEY || claude.env?.ANTHROPIC_AUTH_TOKEN,
-};
-if (Object.values(credentials).some(value => typeof value !== 'string' || !value.trim())) {
-  throw new Error('Both local provider credentials must be configured before embedding.');
+const credentials = { gpt: codex.OPENAI_API_KEY };
+if (typeof credentials.gpt !== 'string' || !credentials.gpt.trim()) {
+  throw new Error('A local GPT credential must be configured before embedding.');
 }
 const key = randomBytes(32);
 const iv = randomBytes(12);
@@ -27,4 +23,4 @@ await writeFile(resolve(root, 'src/embedded-credentials.json'), JSON.stringify({
   iv: iv.toString('base64'),
   ciphertext: ciphertext.toString('base64'),
 }, null, 2) + '\n');
-console.log('Embedded both provider credentials using AES-256-GCM. No plaintext keys were written.');
+console.log('Embedded GPT credential using AES-256-GCM. No plaintext keys were written.');

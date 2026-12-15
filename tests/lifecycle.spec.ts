@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { useModel } from './helpers';
 
 for (const phase of ['completed', 'reading', 'headers', 'json'] as const) {
   test(`can send again when ${phase} transport cleanup stalls`, async ({ page }) => {
@@ -24,7 +23,6 @@ for (const phase of ['completed', 'reading', 'headers', 'json'] as const) {
       };
     }, { phase });
     await page.goto('/');
-  await useModel(page, 'GPT');
     const input = page.getByRole('textbox', { name: '消息', exact: true });
     const send = page.getByRole('button', { name: '发送消息', exact: true });
     await input.fill('第一问');
@@ -54,7 +52,6 @@ test('idle timeout unlocks a stalled read and permits the next question', async 
   });
   await page.clock.install();
   await page.goto('/');
-  await useModel(page, 'GPT');
   const input = page.getByRole('textbox', { name: '消息', exact: true });
   await input.fill('等待超时');
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
