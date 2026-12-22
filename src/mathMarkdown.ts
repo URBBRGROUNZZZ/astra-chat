@@ -42,9 +42,17 @@ function normalizeParenthesizedMath(text: string): string {
 }
 
 function normalizeInlineMath(text: string): string {
-  return text.split(/(`[^`]*`|\$\$[\s\S]*?\$\$|\$[^$\n]*\$)/g).map((part) =>
-    part.startsWith('`') || part.startsWith('$') ? part : normalizeParenthesizedMath(part),
-  ).join('');
+  return text.split(/(`[^`]*`|\$\$[\s\S]*?\$\$|\$[^$\n]*\$)/g).map((part) => {
+    if (part.startsWith('`') || part.startsWith('$$')) return part;
+    if (part.startsWith('$')) {
+      // Some model output mixes dollar delimiters with escaped punctuation or
+      // escaped grouping parentheses inside the same math span. Those escapes
+      // are invalid in KaTeX and were intended as ordinary punctuation.
+      return part.replace(/\\([、，。；：()])/g, '$1');
+    }
+    const delimited = part.replace(/\\\(([\s\S]*?)\\\)/g, (_, formula: string) => `$${formula}$`);
+    return normalizeParenthesizedMath(delimited);
+  }).join('');
 }
 
 /** Convert standalone square-bracketed LaTeX blocks emitted by some models. */
@@ -89,7 +97,7 @@ export function normalizeMathMarkdown(markdown: string): string {
       blockLines.push(closeLine === ']' ? '' : closeLine.slice(0, -1));
       const formula = blockLines.join('\n').trim();
       if (bracketedMath(`[${formula}]`)) {
-        output.push(...lines.slice(index, close + 1));
+        output.push(`$$\n${formula}\n$$`);
         index = close;
         continue;
       }

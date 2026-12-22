@@ -224,5 +224,22 @@ test('renders multiline square-bracket formulas with brackets on their own lines
   await send(page, '解释泰勒展开');
   await expect(page.locator('.markdown .katex-display')).toHaveCount(2);
   await expect(page.locator('.markdown .katex-error')).toHaveCount(0);
-  await expect(page.locator('.markdown .math-fallback')).toHaveCount(2);
+});
+
+test('renders Fourier formulas with bracket delimiters and inline math', async ({ page }) => {
+  const answer = [
+    '如果函数 (f(x)) 的周期是 $(2\\pi)$，它的傅里叶级数写作：',
+    '',
+    '[ f(x)\\sim \\frac{a_0}{2}+\\sum_{n=1}^{\\infty} \\left(a_n\\cos nx+b_n\\sin nx\\right) ]',
+    '',
+    '其中 $(\\frac{a_0}{2})$ 是平均值，$(\\cos nx)\\、\\( \\sin nx)$ 是谐波，$(a_n,b_n)$ 是各项系数。',
+  ].join('\n');
+  await page.route('https://xcodebest.com/v1/responses', route => route.fulfill({
+    contentType: 'text/event-stream', body: responseBody(answer),
+  }));
+  await page.goto('/');
+  await send(page, '解释傅里叶级数');
+  await expect(page.locator('.markdown .katex-display')).toHaveCount(1);
+  await expect(page.locator('.markdown .katex-error')).toHaveCount(0);
+  await expect(page.locator('.markdown .katex')).toHaveCount(6);
 });
