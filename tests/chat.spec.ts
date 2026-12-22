@@ -164,6 +164,7 @@ test('renders inline and display LaTeX formulas', async ({ page }) => {
   await expect(page.locator('.markdown .katex')).toHaveCount(7);
   await expect(page.locator('.markdown .katex-display')).toHaveCount(1);
   await expect(page.locator('.markdown .katex').first()).toContainText('mc');
+  await expect(page.locator('.markdown .katex-error')).toHaveCount(0);
   await expect(page.locator('.markdown li .katex')).toHaveCount(2);
   const formulaBox = await page.locator('.markdown .katex-display').first().evaluate(element => {
     const box = element.getBoundingClientRect();

@@ -42,8 +42,8 @@ function normalizeParenthesizedMath(text: string): string {
 }
 
 function normalizeInlineMath(text: string): string {
-  return text.split(/(`[^`]*`)/g).map((part) =>
-    part.startsWith('`') && part.endsWith('`') ? part : normalizeParenthesizedMath(part),
+  return text.split(/(`[^`]*`|\$\$[\s\S]*?\$\$|\$[^$\n]*\$)/g).map((part) =>
+    part.startsWith('`') || part.startsWith('$') ? part : normalizeParenthesizedMath(part),
   ).join('');
 }
 
@@ -52,6 +52,7 @@ export function normalizeMathMarkdown(markdown: string): string {
   const lines = markdown.split('\n');
   const output: string[] = [];
   let inFence = false;
+  let inMathBlock = false;
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
@@ -60,8 +61,13 @@ export function normalizeMathMarkdown(markdown: string): string {
       output.push(line);
       continue;
     }
-    if (inFence || !/^\s*\[/.test(line)) {
-      output.push(inFence ? line : normalizeInlineMath(line));
+    if (/^\s*\$\$/.test(line)) {
+      inMathBlock = !inMathBlock;
+      output.push(line);
+      continue;
+    }
+    if (inFence || inMathBlock || !/^\s*\[/.test(line)) {
+      output.push(inFence || inMathBlock ? line : normalizeInlineMath(line));
       continue;
     }
 
