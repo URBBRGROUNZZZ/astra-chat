@@ -157,13 +157,21 @@ test('non-streaming JSON fallback and safe Markdown rendering', async ({ page })
 test('renders inline and display LaTeX formulas', async ({ page }) => {
   await page.route('https://xcodebest.com/v1/responses', route => route.fulfill({
     contentType: 'text/event-stream',
-    body: responseBody('能量公式是 $E = mc^2$。\n\n$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$'),
+    body: responseBody('能量公式是 $E = mc^2$。函数记号 (f^{(n)}(a)) 在 (a) 处，参数 (x=0)。\n\n- (f^{(n)}(a))：第 (n) 阶导数。\n\n$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$'),
   }));
   await page.goto('/');
   await send(page, '请展示公式');
-  await expect(page.locator('.markdown .katex')).toHaveCount(2);
+  await expect(page.locator('.markdown .katex')).toHaveCount(7);
   await expect(page.locator('.markdown .katex-display')).toHaveCount(1);
   await expect(page.locator('.markdown .katex').first()).toContainText('mc');
+  await expect(page.locator('.markdown li .katex')).toHaveCount(2);
+  const formulaBox = await page.locator('.markdown .katex-display').first().evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const math = element.querySelector('.katex')!.getBoundingClientRect();
+    return { boxTop: box.top, boxBottom: box.bottom, mathTop: math.top, mathBottom: math.bottom };
+  });
+  expect(formulaBox.mathTop).toBeGreaterThanOrEqual(formulaBox.boxTop);
+  expect(formulaBox.mathBottom).toBeLessThanOrEqual(formulaBox.boxBottom);
 });
 
 test('renders LaTeX wrapped in square brackets as a display equation', async ({ page }) => {

@@ -9,6 +9,44 @@ export function bracketedMath(markdown: string): string | undefined {
   return formula && LATEX_MARKER.test(formula) ? formula : undefined;
 }
 
+function isInlineMath(value: string): boolean {
+  const text = value.trim();
+  return Boolean(text && (LATEX_MARKER.test(text)
+    || /^[A-Za-z](?:[A-Za-z0-9]*)(?:\([^()\n]*\))?$/.test(text)
+    || /^[A-Za-z]!$/.test(text)));
+}
+
+function normalizeParenthesizedMath(text: string): string {
+  let output = '';
+  for (let index = 0; index < text.length;) {
+    if (text[index] !== '(' || (index > 0 && text[index - 1] === '$')) {
+      output += text[index++];
+      continue;
+    }
+    let depth = 1;
+    let end = index + 1;
+    for (; end < text.length && depth; end++) {
+      if (text[end] === '(') depth++;
+      else if (text[end] === ')') depth--;
+    }
+    if (depth) {
+      output += text[index++];
+      continue;
+    }
+    const content = text.slice(index + 1, end - 1);
+    const whole = text.slice(index, end);
+    output += isInlineMath(content) ? `$${whole}$` : whole;
+    index = end;
+  }
+  return output;
+}
+
+function normalizeInlineMath(text: string): string {
+  return text.split(/(`[^`]*`)/g).map((part) =>
+    part.startsWith('`') && part.endsWith('`') ? part : normalizeParenthesizedMath(part),
+  ).join('');
+}
+
 /** Convert standalone square-bracketed LaTeX blocks emitted by some models. */
 export function normalizeMathMarkdown(markdown: string): string {
   const lines = markdown.split('\n');
@@ -23,7 +61,7 @@ export function normalizeMathMarkdown(markdown: string): string {
       continue;
     }
     if (inFence || !/^\s*\[/.test(line)) {
-      output.push(line);
+      output.push(inFence ? line : normalizeInlineMath(line));
       continue;
     }
 
