@@ -1,4 +1,13 @@
-const LATEX_MARKER = /\\(?:frac|sum|int|cdots|sqrt|lim|prod|partial|text|left|right|begin|end)\b|(?:\^|_)\{[^{}]+\}/;
+// Models use square brackets for display math even when they omit the usual
+// dollar delimiters. Recognize any TeX command or common math operator so
+// simple expressions such as [x^2] and [f(x)\\approx 1] are covered too.
+const LATEX_MARKER = /\\[a-zA-Z]+|[=^_]|(?:[+*/<>≤≥])/;
+
+export function bracketedMath(markdown: string): string | undefined {
+  const match = markdown.match(/^\s*\[\s*([\s\S]*?)\s*\]\s*$/);
+  const formula = match?.[1].trim();
+  return formula && LATEX_MARKER.test(formula) ? formula : undefined;
+}
 
 /** Convert standalone square-bracketed LaTeX blocks emitted by some models. */
 export function normalizeMathMarkdown(markdown: string): string {
@@ -18,9 +27,9 @@ export function normalizeMathMarkdown(markdown: string): string {
       continue;
     }
 
-    const sameLine = line.match(/^\s*\[\s*(.*?)\s*\]\s*$/);
-    if (sameLine && LATEX_MARKER.test(sameLine[1])) {
-      output.push(`$$\n${sameLine[1].trim()}\n$$`);
+    const sameLine = bracketedMath(line);
+    if (sameLine) {
+      output.push(`$$\n${sameLine}\n$$`);
       continue;
     }
 
@@ -35,8 +44,8 @@ export function normalizeMathMarkdown(markdown: string): string {
     if (closeLine && /\]\s*$/.test(closeLine)) {
       blockLines.push(closeLine === ']' ? '' : closeLine.slice(0, -1));
       const formula = blockLines.join('\n').trim();
-      if (LATEX_MARKER.test(formula)) {
-        output.push(`$$\n${formula}\n$$`);
+      if (bracketedMath(`[${formula}]`)) {
+        output.push(...lines.slice(index, close + 1));
         index = close;
         continue;
       }

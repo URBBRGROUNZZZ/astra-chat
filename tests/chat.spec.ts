@@ -177,3 +177,43 @@ test('renders LaTeX wrapped in square brackets as a display equation', async ({ 
   await expect(page.locator('.markdown .katex')).toContainText('f');
   await expect(page.locator('.markdown')).toContainText('普通方括号 [说明] 应保留。');
 });
+
+test('renders the single-line and boxed aligned formulas shown in the mobile report', async ({ page }) => {
+  const answer = [
+    '[ f(x)\\approx a_0+a_1x+a_2x^2+a_3x^3+\\cdots ]',
+    '',
+    '[ \\boxed{ \\begin{aligned} f(x)={}&f(a)+f\u0027(a)(x-a)\\\\ &+\\frac{f\u0027\u0027(a)}{2!}(x-a)^2\\\\ &+\\frac{f\u0027\u0027\u0027(a)}{3!}(x-a)^3\\\\ &+\\cdots\\\\ &+\\frac{f^{(n)}(a)}{n!}(x-a)^n+R_n(x) \\end{aligned} } ]',
+  ].join('\n');
+  await page.route('https://xcodebest.com/v1/responses', route => route.fulfill({
+    contentType: 'text/event-stream', body: responseBody(answer),
+  }));
+  await page.goto('/');
+  await send(page, '测试截图公式');
+  await expect(page.locator('.markdown .katex-display')).toHaveCount(2);
+  await expect(page.locator('.markdown .katex-error')).toHaveCount(0);
+});
+
+test('renders multiline square-bracket formulas with brackets on their own lines', async ({ page }) => {
+  const answer = [
+    '在 (x=a) 附近，函数 (f(x)) 的展开式是：',
+    '',
+    '[',
+    "f(x)=f(a)+f'(a)(x-a)+\\frac{f''(a)}{2!}(x-a)^2",
+    "+\\frac{f^{(3)}(a)}{3!}(x-a)^3+\\cdots",
+    ']',
+    '',
+    '写成求和形式：',
+    '',
+    '[',
+    'f(x)=\\sum_{n=0}^{\\infty}\\frac{f^{(n)}(a)}{n!}(x-a)^n',
+    ']',
+  ].join('\n');
+  await page.route('https://xcodebest.com/v1/responses', route => route.fulfill({
+    contentType: 'text/event-stream', body: responseBody(answer),
+  }));
+  await page.goto('/');
+  await send(page, '解释泰勒展开');
+  await expect(page.locator('.markdown .katex-display')).toHaveCount(2);
+  await expect(page.locator('.markdown .katex-error')).toHaveCount(0);
+  await expect(page.locator('.markdown .math-fallback')).toHaveCount(2);
+});

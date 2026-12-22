@@ -12,7 +12,7 @@ import { useViewport } from './useViewport';
 import { FILE_ACCEPT, MAX_FILES, MAX_TOTAL_BYTES, readAttachment } from './attachments';
 import type { Attachment } from './attachments';
 import AttachmentList from './AttachmentList';
-import { normalizeMathMarkdown } from './mathMarkdown';
+import { bracketedMath, normalizeMathMarkdown } from './mathMarkdown';
 
 interface Message extends Turn {
   id: string;
@@ -154,7 +154,7 @@ export default function App() {
             </> : <>
               <span className="sr-only">{message.model}</span>
               {message.content ? <div className={`markdown ${message.status === 'streaming' ? 'streaming' : ''}`}><Markdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}
-                components={{ a: ({ children, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer">{children}</a>, img: ({ alt }) => <span className="image-placeholder">[图片{alt ? `：${alt}` : ''}]</span> }}>
+                components={{ a: ({ children, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer">{children}</a>, img: ({ alt }) => <span className="image-placeholder">[图片{alt ? `：${alt}` : ''}]</span>, p: ({ children }) => { const formula = typeof children === 'string' ? bracketedMath(children) : undefined; return formula ? <div className="math-fallback"><Markdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{`$$\n${formula}\n$$`}</Markdown></div> : <p>{children}</p>; } }}>
                 {normalizeMathMarkdown(message.content)}
               </Markdown></div> : message.status === 'streaming' && !message.searching ? <div className="thinking" aria-label="正在等待回复"><i /><i /><i /></div> : null}
               {message.status === 'streaming' && message.searching && <div className="search-status" role="status">正在联网搜索…</div>}
