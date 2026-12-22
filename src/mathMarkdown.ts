@@ -1,7 +1,7 @@
 // Models use square brackets for display math even when they omit the usual
 // dollar delimiters. Recognize any TeX command or common math operator so
 // simple expressions such as [x^2] and [f(x)\\approx 1] are covered too.
-const LATEX_MARKER = /\\[a-zA-Z]+|[=^_]|(?:[+*/<>≤≥])/;
+const LATEX_MARKER = /\\[a-zA-Z]+|[=^_+<>≤≥]/;
 
 export function bracketedMath(markdown: string): string | undefined {
   const match = markdown.match(/^\s*\[\s*([\s\S]*?)\s*\]\s*$/);
@@ -19,7 +19,7 @@ function isInlineMath(value: string): boolean {
 function normalizeParenthesizedMath(text: string): string {
   let output = '';
   for (let index = 0; index < text.length;) {
-    if (text[index] !== '(' || (index > 0 && text[index - 1] === '$')) {
+    if (text[index] !== '(' || (index > 0 && (text[index - 1] === '$' || text[index - 1] === ']'))) {
       output += text[index++];
       continue;
     }
