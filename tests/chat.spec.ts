@@ -153,3 +153,27 @@ test('non-streaming JSON fallback and safe Markdown rendering', async ({ page })
   await expect(page.locator('.markdown img')).toHaveCount(0);
   await expect(page.locator('.markdown a')).not.toHaveAttribute('href', /javascript:/);
 });
+
+test('renders inline and display LaTeX formulas', async ({ page }) => {
+  await page.route('https://xcodebest.com/v1/responses', route => route.fulfill({
+    contentType: 'text/event-stream',
+    body: responseBody('能量公式是 $E = mc^2$。\n\n$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$'),
+  }));
+  await page.goto('/');
+  await send(page, '请展示公式');
+  await expect(page.locator('.markdown .katex')).toHaveCount(2);
+  await expect(page.locator('.markdown .katex-display')).toHaveCount(1);
+  await expect(page.locator('.markdown .katex').first()).toContainText('mc');
+});
+
+test('renders LaTeX wrapped in square brackets as a display equation', async ({ page }) => {
+  await page.route('https://xcodebest.com/v1/responses', route => route.fulfill({
+    contentType: 'text/event-stream',
+    body: responseBody('泰勒展开：\n\n[ f(x)=f(a)+f\u0027(a)(x-a)+\\frac{f\u0027\u0027(a)}{2!}(x-a)^2\n+\\frac{f^{(3)}(a)}{3!}(x-a)^3+\\cdots ]\n\n普通方括号 [说明] 应保留。'),
+  }));
+  await page.goto('/');
+  await send(page, '解释泰勒展开');
+  await expect(page.locator('.markdown .katex-display')).toHaveCount(1);
+  await expect(page.locator('.markdown .katex')).toContainText('f');
+  await expect(page.locator('.markdown')).toContainText('普通方括号 [说明] 应保留。');
+});

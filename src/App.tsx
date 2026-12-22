@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, Paperclip, Plus, RotateCcw, Square, X } from 'lucide-react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import { streamChat } from './api';
 import type { Turn } from './api';
 import { connection, modelName } from './config';
@@ -9,6 +12,7 @@ import { useViewport } from './useViewport';
 import { FILE_ACCEPT, MAX_FILES, MAX_TOTAL_BYTES, readAttachment } from './attachments';
 import type { Attachment } from './attachments';
 import AttachmentList from './AttachmentList';
+import { normalizeMathMarkdown } from './mathMarkdown';
 
 interface Message extends Turn {
   id: string;
@@ -149,9 +153,9 @@ export default function App() {
               {message.content && <CopyButton text={message.content} label="复制问题" />}
             </> : <>
               <span className="sr-only">{message.model}</span>
-              {message.content ? <div className={`markdown ${message.status === 'streaming' ? 'streaming' : ''}`}><Markdown remarkPlugins={[remarkGfm]}
+              {message.content ? <div className={`markdown ${message.status === 'streaming' ? 'streaming' : ''}`}><Markdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}
                 components={{ a: ({ children, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer">{children}</a>, img: ({ alt }) => <span className="image-placeholder">[图片{alt ? `：${alt}` : ''}]</span> }}>
-                {message.content}
+                {normalizeMathMarkdown(message.content)}
               </Markdown></div> : message.status === 'streaming' && !message.searching ? <div className="thinking" aria-label="正在等待回复"><i /><i /><i /></div> : null}
               {message.status === 'streaming' && message.searching && <div className="search-status" role="status">正在联网搜索…</div>}
               {message.error && <div className="message-error" role="alert"><p>{message.error}</p></div>}
